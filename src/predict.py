@@ -1,3 +1,4 @@
+import json
 import joblib
 import pandas as pd
 
@@ -8,7 +9,8 @@ from src.prepare_model_data import prepare_for_lightgbm
 MODEL_PATH = "models/flight_delay_lgbm.pkl"
 
 # Optimized threshold from evaluation
-THRESHOLD = 0.38
+with open("models/threshold.json") as config:
+    THRESHOLD = json.load(config)["threshold"]
 
 
 def load_model():
@@ -31,7 +33,7 @@ def predict_delay(df: pd.DataFrame):
     df_features = create_features(df.copy())
 
     # Prepare features
-    X = df_features.copy()
+    X = df_features[model.feature_name_].copy()
 
     # We don't have y here, so prepare manually if necessary.
     # Keep only the columns expected by the trained model.

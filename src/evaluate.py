@@ -35,7 +35,7 @@ df = load_months([
 # Remove cancelled and diverted flights
 df = df[
     (df["Cancelled"] == 0) &
-    (df["Diverted"] == 0)
+    (df["Diverted"] == 0) & df["ArrDel15"].notna()
 ].copy()
 
 print("Dataset:", df.shape)
@@ -52,8 +52,9 @@ df = create_features(df)
 # 3. TRAIN / TEST SPLIT
 # ============================================================
 
-X_train, X_test, y_train, y_test = split_data(df)
+X_train, X_val, X_test, y_train, y_val, y_test = split_data(df)
 
+X_train, X_val = prepare_for_lightgbm(X_train, X_val)
 X_train, X_test = prepare_for_lightgbm(
     X_train,
     X_test
@@ -79,78 +80,8 @@ print("Model loaded successfully.")
 
 print("\nGenerating predictions...")
 
-y_prob = model.predict_proba(X_test)[:, 1]
+val_prob = model.predict_proba(X_val)[:, 1]
 
-
-# ============================================================
-# 6. BASELINE PERFORMANCE - THRESHOLD 0.50
-# ============================================================
-
-baseline_threshold = 0.50
-
-y_pred_baseline = (
-    y_prob >= baseline_threshold
-).astype(int)
-
-
-baseline_precision = precision_score(
-    y_test,
-    y_pred_baseline,
-    zero_division=0
-)
-
-baseline_recall = recall_score(
-    y_test,
-    y_pred_baseline,
-    zero_division=0
-)
-
-baseline_f1 = f1_score(
-    y_test,
-    y_pred_baseline,
-    zero_division=0
-)
-
-
-print("\n================================")
-print("BASELINE PERFORMANCE")
-print("================================")
-
-print(f"Threshold: {baseline_threshold:.2f}")
-print(f"Precision: {baseline_precision:.4f}")
-print(f"Recall:    {baseline_recall:.4f}")
-print(f"F1 Score:  {baseline_f1:.4f}")
-
-
-# ============================================================
-# 7. ROC-AUC
-# ============================================================
-
-roc_auc = roc_auc_score(
-    y_test,
-    y_prob
-)
-
-
-# ============================================================
-# 8. PR-AUC
-# ============================================================
-
-pr_auc = average_precision_score(
-    y_test,
-    y_prob
-)
-
-
-print("\n================================")
-print("OVERALL MODEL PERFORMANCE")
-print("================================")
-
-print(f"ROC-AUC: {roc_auc:.4f}")
-print(f"PR-AUC:  {pr_auc:.4f}")
-
-
-# ============================================================
 # 9. FIND BETTER CLASSIFICATION THRESHOLD
 # ============================================================
 
@@ -175,23 +106,23 @@ threshold_results = []
 for threshold in thresholds:
 
     y_pred_threshold = (
-        y_prob >= threshold
+        val_prob >= threshold
     ).astype(int)
 
     precision = precision_score(
-        y_test,
+        y_val,
         y_pred_threshold,
         zero_division=0
     )
 
     recall = recall_score(
-        y_test,
+        y_val,
         y_pred_threshold,
         zero_division=0
     )
 
     f1 = f1_score(
-        y_test,
+        y_val,
         y_pred_threshold,
         zero_division=0
     )
@@ -284,6 +215,78 @@ print(
     f"Expected F1: "
     f"{best_row['F1']:.4f}"
 )
+
+
+# ============================================================
+y_prob = model.predict_proba(X_test)[:, 1]
+
+
+# ============================================================
+# 6. BASELINE PERFORMANCE - THRESHOLD 0.50
+# ============================================================
+
+baseline_threshold = 0.50
+
+y_pred_baseline = (
+    y_prob >= baseline_threshold
+).astype(int)
+
+
+baseline_precision = precision_score(
+    y_test,
+    y_pred_baseline,
+    zero_division=0
+)
+
+baseline_recall = recall_score(
+    y_test,
+    y_pred_baseline,
+    zero_division=0
+)
+
+baseline_f1 = f1_score(
+    y_test,
+    y_pred_baseline,
+    zero_division=0
+)
+
+
+print("\n================================")
+print("BASELINE PERFORMANCE")
+print("================================")
+
+print(f"Threshold: {baseline_threshold:.2f}")
+print(f"Precision: {baseline_precision:.4f}")
+print(f"Recall:    {baseline_recall:.4f}")
+print(f"F1 Score:  {baseline_f1:.4f}")
+
+
+# ============================================================
+# 7. ROC-AUC
+# ============================================================
+
+roc_auc = roc_auc_score(
+    y_test,
+    y_prob
+)
+
+
+# ============================================================
+# 8. PR-AUC
+# ============================================================
+
+pr_auc = average_precision_score(
+    y_test,
+    y_prob
+)
+
+
+print("\n================================")
+print("OVERALL MODEL PERFORMANCE")
+print("================================")
+
+print(f"ROC-AUC: {roc_auc:.4f}")
+print(f"PR-AUC:  {pr_auc:.4f}")
 
 
 # ============================================================
@@ -385,7 +388,7 @@ plt.axvline(
 
 plt.xlabel("Classification Threshold")
 plt.ylabel("Score")
-plt.title("Precision, Recall and F1 vs Classification Threshold")
+plt.title("Validation precision, recall and F1 vs threshold")
 
 plt.legend()
 plt.grid(alpha=0.3)
@@ -396,7 +399,7 @@ plt.savefig(
     dpi=200
 )
 
-plt.show()
+plt.close()
 
 
 # ============================================================
@@ -437,7 +440,7 @@ plt.savefig(
     dpi=200
 )
 
-plt.show()
+plt.close()
 
 
 # ============================================================
@@ -500,7 +503,7 @@ plt.savefig(
     dpi=200
 )
 
-plt.show()
+plt.close()
 
 
 # ============================================================
@@ -571,7 +574,7 @@ with open(
 
 
 # ============================================================
-# 19. SAVE THRESHOLD TEST RESULTS
+# 19. SAVE VALIDATION THRESHOLD RESULTS
 # ============================================================
 
 threshold_df.to_csv(

@@ -53,6 +53,7 @@ FastAPI REST API
 Interactive Web Dashboard
        ↓
 Real-Time Prediction
+```
 This approach allowed me to work on both the data science and machine learning engineering sides of the project.
 _ _ _
 
@@ -107,39 +108,34 @@ These features help the model capture temporal, scheduling, and route-related pa
 
 ---
 
-## 🎚️ Classification Threshold Optimization
+## Evaluation
 
-A standard binary classifier commonly uses a probability threshold of `0.50`.
+The June and July 2026 BTS data yielded 1,207,233 flights after excluding cancellations, diversions and missing labels. A stratified random split (seed 42) allocated 724,339 flights to training, 241,447 to validation and 241,447 to testing.
 
-Instead of automatically using `0.50`, I evaluated multiple classification thresholds to understand how changing the threshold affects:
+Validation determined early stopping (645 trees) and the cutoff. Among cutoffs from 0.20 through 0.60 in steps of 0.02, 0.38 gave the highest precision while meeting 80% validation recall (80.71%). See [validation results](models/threshold_results.csv).
 
-- Precision
-- Recall
-- F1 Score
+[Test results](models/evaluation_results.csv) gave **0.7550 ROC-AUC** and **0.5463 average precision**.
 
-The analysis identified an optimized classification threshold of:
+| Cutoff | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: |
+| 0.50 | 45.90% | 67.81% | 0.5474 |
+| 0.38 | 39.38% | 80.96% | 0.5299 |
 
-```text
-0.38
-This threshold was then integrated into the prediction pipeline.
-The purpose of threshold optimization was to select a decision boundary based on the model's precision-recall trade-off rather than relying on the default 0.50 threshold.
-_ _ _
+The lower cutoff catches more delays at the cost of more false alarms. The test partition was used during development of the previous version. This rerun excludes it from selection, but a new month would provide a fresh test of future performance.
 
-📊 Model Evaluation
+### Reproduce
 
-The model was evaluated using multiple metrics and visualizations rather than relying only on accuracy.
+Run from the repository root with Python 3.12.
 
-The evaluation pipeline includes:
-
-Precision
-Recall
-F1 Score
-Confusion Matrix
-Classification Threshold Analysis
-Feature Importance
-Prediction Probability
-
-This provides a more complete understanding of how the model performs when identifying delayed and on-time flights.
+```bash
+python -m pip install lightgbm==4.6.0 pandas==2.2.3 scikit-learn==1.8.0 numpy==2.3.5 joblib matplotlib
+mkdir -p data/raw
+base=https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2026
+curl -fL "${base}_6.zip" -o data/raw/june.zip
+curl -fL "${base}_7.zip" -o data/raw/july.zip
+python -m src.train_lgbm
+python -m src.evaluate
+```
 
 🔍 Feature Importance
 
@@ -254,7 +250,7 @@ Example Response -
 {
   "prediction": 1,
   "status": "Delayed",
-  "delay_probability": 0.4284,
+  "delay_probability": 0.4311,
   "threshold": 0.38
 }
 The API returns both the prediction and the underlying delay probability, making the result more informative than a simple binary classification.
@@ -396,7 +392,7 @@ Distance: 237 miles
 
 The model returns:
 Prediction: Delayed
-Delay Probability: 42.84%
+Delay Probability: 43.11%
 Threshold: 38%
 
 Since the predicted probability is above the optimized classification threshold of 0.38, the system classifies the flight as:

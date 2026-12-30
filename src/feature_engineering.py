@@ -97,20 +97,5 @@ def create_features(df: pd.DataFrame) -> pd.DataFrame:
     # --------------------------------------------------
     # 8. Handle missing values
     # --------------------------------------------------
-    numeric_columns = df.select_dtypes(
-        include=["number"]
-    ).columns
-
-    df[numeric_columns] = df[numeric_columns].fillna(
-        df[numeric_columns].median()
-    )
-
-    categorical_columns = df.select_dtypes(
-        include=["object"]
-    ).columns
-
-    df[categorical_columns] = df[categorical_columns].fillna(
-        "UNKNOWN"
-    )
-
+    # LightGBM handles missing numeric inputs directly.
     return df

@@ -19,7 +19,7 @@ df = load_months([
 # Remove cancelled/diverted flights
 df = df[
     (df["Cancelled"] == 0) &
-    (df["Diverted"] == 0)
+    (df["Diverted"] == 0) & df["ArrDel15"].notna()
 ].copy()
 
 print("Dataset shape:", df.shape)
@@ -35,23 +35,21 @@ print("Feature-engineered shape:", df.shape)
 
 
 # --------------------------------------------------
-# 3. Train/test split
+# 3. Train/validation/test split
 # --------------------------------------------------
 
-X_train, X_test, y_train, y_test = split_data(df)
+X_train, X_val, _, y_train, y_val, _ = split_data(df)
 
 print("Training:", X_train.shape)
-print("Testing:", X_test.shape)
+print("Validation:", X_val.shape)
 
 
 # --------------------------------------------------
 # 4. Prepare categorical variables
 # --------------------------------------------------
 
-X_train, X_test = prepare_for_lightgbm(
-    X_train,
-    X_test
-)
+X_train, X_val = prepare_for_lightgbm(X_train, X_val)
+
 
 
 # --------------------------------------------------
@@ -75,7 +73,7 @@ model = lgb.LGBMClassifier(
 
     random_state=42,
 
-    n_jobs=-1,
+    n_jobs=4,
 
     class_weight="balanced"
 )
@@ -92,8 +90,7 @@ model.fit(
     y_train,
 
     eval_set=[
-        (X_train, y_train),
-        (X_test, y_test)
+        (X_val, y_val)
     ],
 
     eval_metric="auc",
@@ -137,5 +134,5 @@ print(
 
 print(
     "Best validation AUC:",
-    model.best_score_["valid_1"]["auc"]
+    model.best_score_["valid_0"]["auc"]
 )
